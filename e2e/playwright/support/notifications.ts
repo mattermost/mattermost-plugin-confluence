@@ -11,10 +11,11 @@ import {fakeConfluence} from './fake_confluence';
 import {postText, waitForPostText} from './ui';
 
 export const allEvents = ['page_created', 'page_updated', 'page_trashed', 'page_restored', 'comment_created', 'comment_updated'];
+const pageEvents = allEvents.filter((event) => event !== 'page_created');
 
 export type SubscriptionOptions = {alias?: string; events?: string[]; page?: string; bodyChannelId?: string};
 
-export async function subscribe(userClient: Client4, channelId: string, {alias = 'team-space', events = allEvents, page, bodyChannelId = channelId}: SubscriptionOptions = {}) {
+export async function subscribe(userClient: Client4, channelId: string, {alias = 'team-space', page, events = page ? pageEvents : allEvents, bodyChannelId = channelId}: SubscriptionOptions = {}) {
     const subscriptionType = page ? 'page_subscription' : 'space_subscription';
     const res = await fetch(`${mattermostURL}/plugins/${pluginId}/api/v1/${channelId}/subscription/${subscriptionType}`, {
         method: 'POST',

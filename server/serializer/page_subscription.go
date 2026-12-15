@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	url2 "net/url"
+	"slices"
 	"strings"
 
 	"github.com/mattermost/mattermost-plugin-confluence/server/store"
@@ -143,6 +144,9 @@ func (ps PageSubscription) IsValid() error {
 	}
 	if ps.ChannelID == "" {
 		return errors.New("channel id can not be empty")
+	}
+	if slices.Contains(ps.Events, PageCreatedEvent) {
+		return fmt.Errorf("%s is only supported for space subscriptions", PageCreatedEvent)
 	}
 	return nil
 }
