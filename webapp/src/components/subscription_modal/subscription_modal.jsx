@@ -13,6 +13,10 @@ import './subscription_modal.css';
 
 const FORM_ID = 'confluence-subscription-form';
 
+const getEventsForType = (events, subscriptionType) => (
+    subscriptionType === Constants.SUBSCRIPTION_TYPE[1] ? events.filter((event) => event.value !== 'page_created') : events
+);
+
 const initialState = {
     alias: '',
     baseURL: '',
@@ -59,10 +63,11 @@ export default class SubscriptionModal extends React.PureComponent {
 
     loadPluginConfig = async () => {
         const result = await this.props.getPluginConfig();
-        this.setState({
-            supportedEvents: result?.data?.supportedEvents || Constants.CONFLUENCE_EVENTS,
-            events: result?.data?.supportedEvents || Constants.CONFLUENCE_EVENTS,
-        }, () => {
+        const supportedEvents = result?.data?.supportedEvents || Constants.CONFLUENCE_EVENTS;
+        this.setState(({subscriptionType}) => ({
+            supportedEvents,
+            events: getEventsForType(supportedEvents, subscriptionType),
+        }), () => {
             if (this.props.subscription?.alias) {
                 this.setData();
             }
@@ -74,14 +79,15 @@ export default class SubscriptionModal extends React.PureComponent {
             alias, baseURL, spaceKey, events, pageID,
         } = this.props.subscription;
         if (alias) {
-            const availableEvents = this.state.supportedEvents.filter((option) => events.includes(option.value));
+            const subscriptionType = pageID ? Constants.SUBSCRIPTION_TYPE[1] : Constants.SUBSCRIPTION_TYPE[0];
+            const availableEvents = getEventsForType(this.state.supportedEvents, subscriptionType);
             this.setState({
                 alias,
                 baseURL,
                 spaceKey,
                 pageID,
-                events: availableEvents,
-                subscriptionType: pageID ? Constants.SUBSCRIPTION_TYPE[1] : Constants.SUBSCRIPTION_TYPE[0],
+                events: availableEvents.filter((option) => events.includes(option.value)),
+                subscriptionType,
             });
         }
     };
@@ -134,11 +140,12 @@ export default class SubscriptionModal extends React.PureComponent {
         if (subscriptionType === this.state.subscriptionType) {
             return;
         }
-        this.setState({
+        this.setState(({events}) => ({
             subscriptionType,
             pageID: '',
             spaceKey: '',
-        });
+            events: getEventsForType(events, subscriptionType),
+        }));
     };
 
     handleSubmit = async (e) => {
@@ -313,7 +320,7 @@ export default class SubscriptionModal extends React.PureComponent {
                             name={'events'}
                             fieldType={'dropDown'}
                             required={true}
-                            options={supportedEvents}
+                            options={getEventsForType(supportedEvents, subscriptionType)}
                             value={events}
                             addValidation={this.validator.addValidation}
                             removeValidation={this.validator.removeValidation}
