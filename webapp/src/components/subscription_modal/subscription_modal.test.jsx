@@ -113,6 +113,24 @@ describe('components/SubscriptionModal', () => {
         });
     });
 
+    test('restores the default events after switching from space to page and back', async () => {
+        await renderModal({visibility: true});
+        const pageCreate = {name: 'Page Create. Press Delete to remove.'};
+        const pageUpdate = {name: 'Page Update. Press Delete to remove.'};
+
+        expect(screen.getByRole('button', pageCreate)).toBeInTheDocument();
+        await chooseSubscriptionType('Page');
+        expect(screen.queryByRole('button', pageCreate)).not.toBeInTheDocument();
+
+        act(() => screen.getByRole('button', pageUpdate).focus());
+        await userEvent.keyboard('{Delete}');
+        expect(screen.queryByRole('button', pageUpdate)).not.toBeInTheDocument();
+
+        await chooseSubscriptionType('Space');
+        expect(screen.getByRole('button', pageCreate)).toBeInTheDocument();
+        expect(screen.getByRole('button', pageUpdate)).toBeInTheDocument();
+    });
+
     test.each([
         ['space', ''],
         ['page', '1234'],

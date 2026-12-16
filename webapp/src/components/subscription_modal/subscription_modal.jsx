@@ -140,11 +140,11 @@ export default class SubscriptionModal extends React.PureComponent {
         if (subscriptionType === this.state.subscriptionType) {
             return;
         }
-        this.setState(({events}) => ({
+        this.setState(({supportedEvents}) => ({
             subscriptionType,
             pageID: '',
             spaceKey: '',
-            events: getEventsForType(events, subscriptionType),
+            events: getEventsForType(supportedEvents, subscriptionType),
         }));
     };
 
