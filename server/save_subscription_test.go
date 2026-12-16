@@ -174,7 +174,7 @@ func TestHandleSaveSubscriptionChannelBinding(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			env := setupSubscriptionRouter(t, nil)
 
-			body := subscriptionBody(tc.subscriptionType, tc.bodyChannelID, []string{serializer.PageCreatedEvent})
+			body := subscriptionBody(tc.subscriptionType, tc.bodyChannelID, []string{serializer.PageUpdatedEvent})
 			w := env.do(t, http.MethodPost, subTestMemberChannel, tc.subscriptionType, body)
 
 			subs := env.subscriptions(t)
@@ -194,6 +194,45 @@ func TestHandleSaveSubscriptionChannelBinding(t *testing.T) {
 			} else {
 				assert.GreaterOrEqual(t, w.Code, 400)
 				assert.Less(t, w.Code, 500)
+			}
+		})
+	}
+}
+
+func TestSubscriptionPageCreatedEvent(t *testing.T) {
+	for _, method := range []string{http.MethodPost, http.MethodPut} {
+		t.Run(method, func(t *testing.T) {
+			for _, subscriptionType := range []string{serializer.SubscriptionTypeSpace, serializer.SubscriptionTypePage} {
+				t.Run(subscriptionType, func(t *testing.T) {
+					originalEvents := []string{serializer.PageUpdatedEvent}
+					events := []string{serializer.PageUpdatedEvent, serializer.PageCreatedEvent}
+					initial := serializer.NewSubscriptions()
+					if method == http.MethodPut {
+						addExistingSubscription(t, initial, subscriptionType, subTestMemberChannel, subTestUserID, originalEvents)
+					}
+					env := setupSubscriptionRouter(t, initial)
+					body := subscriptionBody(subscriptionType, subTestMemberChannel, events)
+					if method == http.MethodPut {
+						body["oldAlias"] = subTestAlias
+					}
+
+					w := env.do(t, method, subTestMemberChannel, subscriptionType, body)
+					subs := env.subscriptions(t)
+
+					if subscriptionType == serializer.SubscriptionTypeSpace {
+						require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+						assert.Equal(t, events, urlIndex(subs, subscriptionType)[subTestMemberChannel])
+						return
+					}
+
+					require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+					assert.Contains(t, w.Body.String(), "page_created is only supported for space subscriptions")
+					if method == http.MethodPut {
+						assert.Equal(t, originalEvents, urlIndex(subs, subscriptionType)[subTestMemberChannel])
+					} else {
+						assert.Empty(t, subs.ByChannelID[subTestMemberChannel])
+					}
+				})
 			}
 		})
 	}

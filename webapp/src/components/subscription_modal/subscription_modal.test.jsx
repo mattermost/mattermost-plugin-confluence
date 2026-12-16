@@ -9,6 +9,7 @@ import Constants from '../../constants';
 import SubscriptionModal from './subscription_modal';
 
 const allEvents = Constants.CONFLUENCE_EVENTS.map((event) => event.value);
+const pageEvents = allEvents.filter((event) => event !== 'page_created');
 
 describe('components/SubscriptionModal', () => {
     const baseProps = {
@@ -91,9 +92,11 @@ describe('components/SubscriptionModal', () => {
 
         await userEvent.type(nameInput(), 'Abc');
         await userEvent.type(urlInput(), 'https://test.com');
+        expect(screen.getByRole('button', {name: 'Page Create. Press Delete to remove.'})).toBeInTheDocument();
         await chooseSubscriptionType('Page');
 
         expect(screen.queryByRole('textbox', {name: 'Space key'})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: 'Page Create. Press Delete to remove.'})).not.toBeInTheDocument();
         await userEvent.type(screen.getByRole('textbox', {name: 'Page ID'}), '1234');
         await save();
 
@@ -102,12 +105,55 @@ describe('components/SubscriptionModal', () => {
                 alias: 'Abc',
                 baseURL: 'https://test.com',
                 spaceKey: '',
-                events: allEvents,
+                events: pageEvents,
                 channelID: 'abcabcabcabcabc',
                 pageID: '1234',
                 subscriptionType: 'page_subscription',
             });
         });
+    });
+
+    test('restores the default events after switching from space to page and back', async () => {
+        await renderModal({visibility: true});
+        const pageCreate = {name: 'Page Create. Press Delete to remove.'};
+        const pageUpdate = {name: 'Page Update. Press Delete to remove.'};
+
+        expect(screen.getByRole('button', pageCreate)).toBeInTheDocument();
+        await chooseSubscriptionType('Page');
+        expect(screen.queryByRole('button', pageCreate)).not.toBeInTheDocument();
+
+        act(() => screen.getByRole('button', pageUpdate).focus());
+        await userEvent.keyboard('{Delete}');
+        expect(screen.queryByRole('button', pageUpdate)).not.toBeInTheDocument();
+
+        await chooseSubscriptionType('Space');
+        expect(screen.getByRole('button', pageCreate)).toBeInTheDocument();
+        expect(screen.getByRole('button', pageUpdate)).toBeInTheDocument();
+    });
+
+    test.each([
+        ['space', ''],
+        ['page', '1234'],
+    ])('offers Page Create only for space subscriptions (%s)', async (type, pageID) => {
+        await renderModal({
+            subscription: {
+                alias: 'Abc',
+                baseURL: 'https://test.com',
+                spaceKey: pageID ? '' : 'test',
+                events: ['comment_created'],
+                pageID,
+            },
+        });
+
+        await userEvent.click(screen.getByRole('combobox', {name: 'Events'}));
+        expect(await screen.findByRole('option', {name: 'Page Update'})).toBeInTheDocument();
+
+        const pageCreate = screen.queryByRole('option', {name: 'Page Create'});
+        if (type === 'space') {
+            expect(pageCreate).toBeInTheDocument();
+        } else {
+            expect(pageCreate).not.toBeInTheDocument();
+        }
     });
 
     test('saves only the events left after removing one', async () => {
@@ -181,6 +227,7 @@ describe('components/SubscriptionModal', () => {
             expect(baseProps.editChannelSubscription).toHaveBeenCalledWith(expect.objectContaining({
                 oldAlias: 'Abc',
                 pageID: '1234',
+                events: pageEvents,
                 subscriptionType: 'page_subscription',
             }));
         });
